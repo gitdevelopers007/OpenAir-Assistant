@@ -1,0 +1,174 @@
+import type { FormEvent, RefObject } from "react";
+import {
+  COMMUTE_MODES,
+  PROFILE_OPTIONS,
+  isCommuteModeId,
+  type HouseholdInput,
+} from "../lib";
+import { CityPicker } from "./CityPicker";
+
+interface PlanSetupProps {
+  readonly stepOneRef: RefObject<HTMLDivElement | null>;
+  readonly selectedCity: string | null;
+  readonly onSelectCity: (city: string) => void;
+  readonly household: HouseholdInput;
+  readonly onChangeHousehold: (next: HouseholdInput) => void;
+  readonly missingCityError: string | null;
+  readonly flashStepOne: boolean;
+  readonly isLoading: boolean;
+  readonly onSubmit: () => void;
+}
+
+/** The four household yes/no toggles, defined once as data instead of four near-identical blocks. */
+const HOUSEHOLD_TOGGLES: readonly {
+  readonly key: "hasKids" | "hasSeniors" | "hasPurifier" | "hasPlants";
+  readonly label: string;
+}[] = [
+  { key: "hasKids", label: "Children at home" },
+  { key: "hasSeniors", label: "Seniors at home" },
+  { key: "hasPurifier", label: "We have an air purifier" },
+  { key: "hasPlants", label: "We have indoor plants" },
+];
+
+/** Stacked Step 1 city selector and Step 2 household configuration cards. */
+export function PlanSetup({
+  stepOneRef,
+  selectedCity,
+  onSelectCity,
+  household,
+  onChangeHousehold,
+  missingCityError,
+  flashStepOne,
+  isLoading,
+  onSubmit,
+}: PlanSetupProps) {
+  const handleFormSubmit = (event: FormEvent<HTMLFormElement>): void => {
+    event.preventDefault();
+    onSubmit();
+  };
+
+  return (
+    <section aria-labelledby="setup-heading" className="mx-auto max-w-6xl px-4 pt-3 sm:px-6">
+      <h2 id="setup-heading" className="sr-only">
+        City and household setup
+      </h2>
+      <form onSubmit={handleFormSubmit} className="grid gap-5 lg:grid-cols-12 lg:items-start">
+        <div ref={stepOneRef} tabIndex={-1} className="lg:col-span-5">
+          <CityPicker
+            selectedCity={selectedCity}
+            onSelectCity={onSelectCity}
+            missingError={missingCityError}
+            flashActive={flashStepOne}
+          />
+        </div>
+
+        <div
+          className="space-y-4 rounded-2xl border p-5 lg:col-span-7"
+          style={{ backgroundColor: "var(--surface)", borderColor: "var(--border)" }}
+        >
+          <p className="text-base font-bold">Household Profile &amp; Commute</p>
+
+          <div className="grid gap-2.5 sm:grid-cols-2" role="radiogroup" aria-label="Household profile">
+            {PROFILE_OPTIONS.map((option) => {
+              const active = household.profile === option.id;
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => onChangeHousehold({ ...household, profile: option.id })}
+                  className="rounded-xl border px-3.5 py-2.5 text-left transition-colors"
+                  style={{
+                    backgroundColor: active ? "var(--accent-soft)" : "var(--surface)",
+                    borderColor: active ? "var(--accent)" : "var(--border)",
+                  }}
+                >
+                  <span className="block text-sm font-semibold">{option.label}</span>
+                  <span className="mt-0.5 block text-xs" style={{ color: "var(--text-muted)" }}>
+                    {option.hint}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="grid gap-2.5 sm:grid-cols-2 text-sm">
+            {HOUSEHOLD_TOGGLES.map((toggle) => (
+              <label key={toggle.key} className="flex items-center gap-2.5">
+                <input
+                  type="checkbox"
+                  checked={household[toggle.key]}
+                  onChange={(event) =>
+                    onChangeHousehold({ ...household, [toggle.key]: event.target.checked })
+                  }
+                  className="h-4 w-4"
+                  style={{ accentColor: "var(--accent-strong)" }}
+                />
+                <span>{toggle.label}</span>
+              </label>
+            ))}
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="flex flex-col gap-1.5 text-xs font-medium" style={{ color: "var(--text-muted)" }}>
+              <span>How do you usually travel?</span>
+              <select
+                value={household.commuteMode}
+                onChange={(event) => {
+                  const next = event.target.value;
+                  if (isCommuteModeId(next)) {
+                    onChangeHousehold({ ...household, commuteMode: next });
+                  }
+                }}
+                className="rounded-lg border px-3 py-2 text-sm"
+                style={{
+                  backgroundColor: "var(--input-bg)",
+                  borderColor: "var(--border)",
+                  color: "var(--text)",
+                }}
+              >
+                {COMMUTE_MODES.map((mode) => (
+                  <option key={mode.id} value={mode.id}>
+                    {mode.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="flex flex-col gap-1.5 text-xs font-medium" style={{ color: "var(--text-muted)" }}>
+              <span>One-way distance (km)</span>
+              <input
+                type="number"
+                min={0}
+                max={150}
+                value={household.commuteKm}
+                onChange={(event) =>
+                  onChangeHousehold({
+                    ...household,
+                    commuteKm: Math.max(0, Number(event.target.value) || 0),
+                  })
+                }
+                className="rounded-lg border px-3 py-2 text-sm"
+                style={{
+                  backgroundColor: "var(--input-bg)",
+                  borderColor: "var(--border)",
+                  color: "var(--text)",
+                }}
+              />
+            </label>
+          </div>
+
+          <button
+            type="submit"
+            disabled={isLoading}
+            className="w-full rounded-xl px-4 py-3 text-sm font-semibold text-white transition-opacity disabled:opacity-60"
+            style={{ backgroundColor: "var(--accent-strong)" }}
+          >
+            {isLoading ? "Loading live air quality..." : "Get my plan for today →"}
+          </button>
+        </div>
+      </form>
+    </section>
+  );
+}
